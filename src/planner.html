@@ -1,0 +1,407 @@
+<title>SimFolio Savings Planner</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: sticky top bar; left column = plan inputs, right column = odds cards, summary table, then charts. Stacks below 960px. */
+:root{
+  --bg:#f3f5f8; --panel:#ffffff; --sunk:#eef1f5; --ink:#141a22; --ink-2:#5b6676; --ink-3:#8b95a3; --line:#dce2ea;
+  --accent:#1b64be; --accent-ink:#ffffff; --accent-soft:#e3eefb;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894;
+  --good:#0a7d33; --good-bg:#e2f4e8; --bad:#c23b3c; --bad-bg:#fbe6e6; --target:#141a22;
+  --warn:#9a5b00; --warn-bg:#fff4dc;
+  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-num:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --r:8px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1116; --panel:#161a21; --sunk:#1c212a; --ink:#e7ebf0; --ink-2:#9aa4b2; --ink-3:#6c7684; --line:#29303a;
+  --accent:#6aabf1; --accent-ink:#0b1420; --accent-soft:#1a2a3e;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888;
+  --good:#4cc77a; --good-bg:#13281b; --bad:#f07a7b; --bad-bg:#2f1718; --target:#e7ebf0;
+  --warn:#f2b84b; --warn-bg:#2e2410; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1116; --panel:#161a21; --sunk:#1c212a; --ink:#e7ebf0; --ink-2:#9aa4b2; --ink-3:#6c7684; --line:#29303a;
+  --accent:#6aabf1; --accent-ink:#0b1420; --accent-soft:#1a2a3e;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888;
+  --good:#4cc77a; --good-bg:#13281b; --bad:#f07a7b; --bad-bg:#2f1718; --target:#e7ebf0;
+  --warn:#f2b84b; --warn-bg:#2e2410; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:14px;line-height:1.45}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--panel);border-bottom:1px solid var(--line)}
+.top-in{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:1440px;margin:0 auto}
+.brand{display:flex;align-items:baseline;gap:8px;font-weight:700;font-size:17px;letter-spacing:-.01em}
+.brand small{font-weight:400;font-size:12px;color:var(--ink-2)}
+.brand .mark{font-family:var(--f-num);font-size:12px;color:var(--accent-ink);background:var(--accent);padding:1px 6px;border-radius:4px}
+.asof{margin-left:auto;font-size:12px;color:var(--ink-3);font-family:var(--f-num)}
+main{max-width:1440px;margin:0 auto;padding-block:18px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.layout{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:960px){.layout{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;min-width:0}
+.controls{display:flex;flex-direction:column;gap:14px}
+.results{display:flex;flex-direction:column;gap:14px;min-width:0}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-2);margin:0 0 10px;font-weight:600}
+h3{font-size:15px;margin:0;font-weight:600;text-wrap:balance}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field>span{font-size:12px;color:var(--ink-2);font-weight:500}
+input,select,button{font:inherit;color:var(--ink)}
+input[type=number],input[type=text],select{width:100%;min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+input[type=number]{font-family:var(--f-num)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.btn{border:1px solid var(--line);background:var(--panel);padding:6px 12px;border-radius:6px;cursor:pointer;font-weight:500}
+.btn:hover{background:var(--sunk)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600;width:100%;padding:10px}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.small{padding:3px 8px;font-size:12px}
+.money{position:relative}
+.money::before{content:"$";position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--ink-3);font-family:var(--f-num);font-size:13px;pointer-events:none}
+.money input{padding-left:20px}
+.phases{display:flex;flex-direction:column;gap:8px}
+.phase{border:1px solid var(--line);border-radius:6px;padding:8px 10px;display:grid;grid-template-columns:18px minmax(0,1fr) minmax(0,1fr) 26px;gap:6px 8px;align-items:end;background:var(--sunk)}
+.phase .n{font-family:var(--f-num);font-size:12px;color:var(--ink-3);grid-row:span 2;align-self:center}
+.phase .x{grid-row:span 2;align-self:center}
+.phase .field>span{font-size:11px}
+.x{border:none;background:none;color:var(--ink-3);cursor:pointer;font-size:17px;line-height:1;padding:6px 4px;border-radius:4px}
+.x:hover{color:var(--bad);background:var(--panel)}
+.timeline{display:flex;height:8px;border-radius:4px;overflow:hidden;gap:2px;margin-top:4px}
+.timeline i{display:block;background:var(--accent);min-width:3px}
+.timeline i:nth-child(2n){background:color-mix(in oklab,var(--accent) 55%,var(--panel))}
+.tl-note{font-size:12px;color:var(--ink-2);font-family:var(--f-num)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:none;background:var(--panel);padding:5px 11px;font-size:12px;cursor:pointer;color:var(--ink-2)}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.note{font-size:12px;color:var(--ink-2);margin:0}
+.odds{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.odd{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:8px}
+.odd-h{display:flex;align-items:center;gap:8px;font-weight:600}
+.swatch{width:12px;height:12px;border-radius:3px;flex:none;display:inline-block}
+.tick{font-family:var(--f-num);font-size:12px;background:var(--sunk);padding:1px 6px;border-radius:4px;white-space:nowrap;font-weight:500}
+.big{font-family:var(--f-num);font-size:34px;font-weight:500;line-height:1.1;letter-spacing:-.02em}
+.big small{font-size:14px;color:var(--ink-2);font-family:var(--f-ui);font-weight:400;letter-spacing:0;margin-left:4px}
+.bar{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px}
+.bar .a{background:var(--good)} .bar .b{background:var(--bad)}
+.split{display:flex;justify-content:space-between;font-size:12px;font-family:var(--f-num)}
+.split .ga{color:var(--good)} .split .gb{color:var(--bad)}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:2px 8px;border-radius:99px;font-weight:500}
+.pill.good{background:var(--good-bg);color:var(--good)} .pill.bad{background:var(--bad-bg);color:var(--bad)}
+.na{color:var(--ink-2);font-size:13px}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.chart{position:relative;height:330px;width:100%}
+.chart.short{height:220px}
+.multi{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.multi .lbl{font-size:12px;color:var(--ink-2);font-weight:600;display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.scroll{overflow-x:auto;max-width:100%}
+table.t{border-collapse:collapse;width:100%;font-size:13px}
+table.t th,table.t td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+table.t th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-2);font-weight:600}
+table.t td{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+table.t th:first-child,table.t td:first-child{text-align:left;position:sticky;left:0;background:var(--panel);font-family:var(--f-ui)}
+table.t tr:last-child td{border-bottom:none}
+table.t td small{color:var(--ink-3);font-size:11px;display:block}
+.pname{display:flex;align-items:center;gap:8px;font-weight:600}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dash{width:16px;height:0;border-top:2px dashed var(--target);display:inline-block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{background:var(--sunk);border-radius:6px;padding:10px}
+.kpi b{display:block;font-family:var(--f-num);font-size:18px;font-weight:500}
+.kpi span{font-size:12px;color:var(--ink-2)}
+.warnbox{background:var(--warn-bg);color:var(--warn);padding:8px 10px;border-radius:6px;font-size:13px}
+details.about summary{cursor:pointer;font-weight:600}
+details.about p{color:var(--ink-2);font-size:13px;max-width:75ch}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<header class="top"><div class="top-in">
+  <div class="brand"><span class="mark">SIM</span>SimFolio <small>Savings planner · SPYSIM · VTSIM · QQQSIM</small></div>
+  <div class="asof" id="asof"></div>
+</div></header>
+
+<main>
+<div class="layout">
+  <div class="controls">
+    <div class="panel">
+      <h2>Money</h2>
+      <div class="grid2">
+        <label class="field"><span>Starting amount</span><span class="money"><input type="number" id="initial" min="0" step="1000"></span></label>
+        <label class="field"><span>Target value</span><span class="money"><input type="number" id="target" min="1" step="10000"></span></label>
+      </div>
+      <div class="field" style="margin-top:12px"><span>Dollars</span>
+        <div class="seg" id="mode" role="group" aria-label="Dollar type"><button type="button" data-v="real">Real (inflation-adjusted)</button><button type="button" data-v="nominal">Nominal</button></div>
+      </div>
+      <p class="note" id="mode-note" style="margin-top:8px"></p>
+    </div>
+
+    <div class="panel">
+      <h2>Saving schedule</h2>
+      <div class="phases" id="phases"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px;flex-wrap:wrap">
+        <button class="btn small" type="button" id="add">+ Add phase</button>
+        <span class="tl-note" id="horizon"></span>
+      </div>
+      <div class="timeline" id="timeline" aria-hidden="true"></div>
+      <p class="note" style="margin-top:8px">Deposits go in at the start of each month or year of a phase. Use a $0 phase to let the money grow without new savings.</p>
+    </div>
+
+    <div class="panel">
+      <h2>History to test</h2>
+      <div class="grid2">
+        <label class="field"><span>From year</span><input type="number" id="from" min="1885" step="1"></label>
+        <label class="field"><span>Through year</span><input type="number" id="to" min="1886" step="1"></label>
+      </div>
+      <p class="note" style="margin-top:8px">The plan is started in every month where it fits inside this range. QQQSIM only has data from October 1985, so it's tested on fewer start dates.</p>
+    </div>
+    <button class="btn primary" type="button" id="run">Calculate odds</button>
+  </div>
+
+  <div class="results" id="out"></div>
+</div>
+</main>
+
+<script id="data" type="application/json">__DATA__</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+"use strict";
+const RAW=JSON.parse(document.getElementById('data').textContent);
+const NM=RAW.CPI.length,[Y0,M0]=RAW.start.split('-').map(Number);
+const ym=m=>{const t=(M0-1)+m;return [Y0+Math.floor(t/12),t%12];};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const mlabel=m=>{const [y,mo]=ym(m);return MON[mo]+' '+y;};
+const mms=m=>{const [y,mo]=ym(m);return Date.UTC(y,mo,15);};
+const FUNDS=[{k:'SPYSIM',name:'S&P 500',c:'--s1'},{k:'VTSIM',name:'Total US market',c:'--s2'},{k:'QQQSIM',name:'Nasdaq-100',c:'--s3'}];
+for(const f of FUNDS){f.v=RAW[f.k];f.first=f.v.findIndex(x=>x!=null);}
+const CPI=RAW.CPI;
+const LAST=NM-1;
+
+/* ---------- state ---------- */
+const DEF={initial:10000,target:500000,mode:'real',from:1885,to:ym(LAST)[0],phases:[{amt:500,freq:'monthly',len:2,unit:'years'},{amt:1000,freq:'monthly',len:13,unit:'years'}]};
+let S;try{S=JSON.parse(localStorage.getItem('simfolio-planner-v1'))||null;}catch(e){S=null;}
+if(!S||!Array.isArray(S.phases))S=structuredClone(DEF);
+const save=()=>{try{localStorage.setItem('simfolio-planner-v1',JSON.stringify(S));}catch(e){}};
+
+/* ---------- formatting ---------- */
+const money=x=>!isFinite(x)?'—':(x<0?'−$':'$')+Math.round(Math.abs(x)).toLocaleString('en-US');
+const moneyShort=x=>{const a=Math.abs(x);if(a>=1e9)return '$'+(x/1e9).toFixed(a>=1e10?0:1).replace(/\.0$/,'')+'B';if(a>=1e6)return '$'+(x/1e6).toFixed(a>=1e7?0:1).replace(/\.0$/,'')+'M';if(a>=1e3)return '$'+(x/1e3).toFixed(a>=1e4?0:1).replace(/\.0$/,'')+'k';return '$'+Math.round(x);};
+const pct=(x,d=0)=>!isFinite(x)?'—':(x*100).toFixed(d)+'%';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const durTxt=m=>{const y=Math.floor(m/12),r=m%12;return (y?y+' yr':'')+(y&&r?' ':'')+(r?r+' mo':'')||'0 mo';};
+
+/* ---------- plan ---------- */
+function phaseMonths(p){return Math.max(0,Math.round((+p.len||0)*(p.unit==='years'?12:1)));}
+function schedule(){
+  let k=0;const dep=[];
+  for(const p of S.phases){const L=phaseMonths(p),amt=+p.amt||0;
+    for(let i=0;i<L;i++){if(p.freq==='monthly'||i%12===0)dep[k+i]=(dep[k+i]||0)+amt;}
+    k+=L;}
+  const H=k;for(let i=0;i<H;i++)dep[i]=dep[i]||0;
+  return {H,dep};
+}
+function simulateFund(f,H,dep,real,from,to){
+  // start months s: value at month-end s is the starting point; plan runs months s..s+H
+  const sMin=Math.max(f.first,from),sMax=to-H,runs=[];
+  if(H<1||sMax<sMin)return {runs,paths:null};
+  const n=sMax-sMin+1,paths=new Float64Array(n*(H+1));
+  for(let s=sMin;s<=sMax;s++){
+    let V=+S.initial||0;const row=(s-sMin)*(H+1);paths[row]=V;
+    for(let k=0;k<H;k++){
+      const infl=real?CPI[s+k]/CPI[s]:1;
+      V+=dep[k]*infl;
+      V*=f.v[s+k+1]/f.v[s+k];
+      paths[row+k+1]=real?V*CPI[s]/CPI[s+k+1]:V;}
+    runs.push({s,end:paths[row+H]});}
+  return {runs,paths,sMin,n};
+}
+function quant(sorted,p){if(!sorted.length)return NaN;const i=(sorted.length-1)*p,lo=Math.floor(i),hi=Math.ceil(i);return sorted[lo]+(sorted[hi]-sorted[lo])*(i-lo);}
+
+/* ---------- charts ---------- */
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function alpha(c,a){if(c.startsWith('#')){const n=parseInt(c.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;}return c;}
+const charts={};
+function draw(id,cfg){charts[id]?.destroy();const el=document.getElementById(id);if(el)charts[id]=new Chart(el,cfg);}
+const refLines={id:'refLines',afterDatasetsDraw(ch,_,o){if(!o||!o.lines)return;const c=ch.ctx,{left,right,top,bottom}=ch.chartArea;c.save();
+  for(const L of o.lines){const sc=ch.scales[L.axis];if(!sc)continue;const p=sc.getPixelForValue(L.value);
+    c.strokeStyle=L.color;c.lineWidth=L.width||1.5;c.setLineDash(L.dash||[6,4]);c.beginPath();
+    if(L.axis==='y'){if(p<top||p>bottom)continue;c.moveTo(left,p);c.lineTo(right,p);}else{if(p<left||p>right)continue;c.moveTo(p,top);c.lineTo(p,bottom);}
+    c.stroke();if(L.label){c.setLineDash([]);c.font='600 11px '+css('--f-ui');c.fillStyle=L.color;
+      if(L.axis==='y'){c.textAlign='right';c.fillText(L.label,right-4,p-5);}else{c.textAlign='left';c.fillText(L.label,p+5,top+12);}}}
+  c.restore();}};
+const crosshair={id:'crosshair',afterDatasetsDraw(ch){const a=ch.tooltip?.getActiveElements?.();if(!a||!a.length||ch.config.type!=='line')return;const x=a[0].element.x,{top,bottom}=ch.chartArea,c=ch.ctx;c.save();c.strokeStyle=css('--ink-3');c.lineWidth=1;c.setLineDash([3,3]);c.beginPath();c.moveTo(x,top);c.lineTo(x,bottom);c.stroke();c.restore();}};
+Chart.register(refLines,crosshair);
+function baseOpts({xFmt,yFmt,log=false,xLog=false,tipTitle,tipLabel,lines=[],yMin,yMax,mode='index'}){
+  const ink2=css('--ink-2'),grid=alpha(css('--ink-3'),.2);
+  return {responsive:true,maintainAspectRatio:false,animation:false,parsing:false,normalized:true,
+    interaction:{mode,intersect:false},layout:{padding:{top:6,right:8}},
+    plugins:{legend:{display:false},refLines:{lines},
+      tooltip:{backgroundColor:css('--panel'),titleColor:css('--ink'),bodyColor:css('--ink'),borderColor:css('--line'),borderWidth:1,padding:10,boxPadding:4,usePointStyle:true,
+        filter:it=>!it.dataset.noTip,callbacks:{title:tipTitle,label:tipLabel,labelPointStyle:()=>({pointStyle:'rectRounded'})}}},
+    elements:{point:{radius:0,hoverRadius:4,hitRadius:6},line:{borderWidth:2,tension:0}},
+    scales:{x:{type:xLog?'logarithmic':'linear',grid:{color:grid,drawTicks:false},border:{display:false},ticks:{color:ink2,maxTicksLimit:9,padding:6,maxRotation:0,callback:xFmt}},
+      y:{type:log?'logarithmic':'linear',min:yMin,max:yMax,grid:{color:grid,drawTicks:false},border:{display:false},ticks:{color:ink2,padding:6,maxTicksLimit:8,callback:yFmt}}}};
+}
+const is125=v=>{const e=Math.pow(10,Math.floor(Math.log10(v)+1e-9)),m=v/e;return [1,2,5].some(k=>Math.abs(m-k)<1e-6);};
+const keep125=ax=>{ax.ticks=ax.ticks.filter(t=>is125(t.value));};
+const logTicks=(v)=>{const l=Math.log10(v);return Math.abs(l-Math.round(l))<1e-6||Math.abs(Math.log10(v/2)-Math.round(Math.log10(v/2)))<1e-6||Math.abs(Math.log10(v/5)-Math.round(Math.log10(v/5)))<1e-6?moneyShort(v):'';};
+let rerender=null;
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>rerender&&rerender());
+new MutationObserver(()=>rerender&&rerender()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+/* ---------- inputs ---------- */
+function renderPhases(){
+  const el=document.getElementById('phases');
+  el.innerHTML=S.phases.map((p,i)=>`<div class="phase" data-i="${i}">
+    <span class="n">${i+1}</span>
+    <label class="field"><span>Save</span><span class="money"><input type="number" id="ph-amt-${i}" data-k="amt" value="${p.amt}" min="0" step="50"></span></label>
+    <label class="field"><span>Every</span><select id="ph-freq-${i}" data-k="freq"><option value="monthly"${p.freq==='monthly'?' selected':''}>Month</option><option value="yearly"${p.freq==='yearly'?' selected':''}>Year</option></select></label>
+    ${S.phases.length>1?`<button class="x" type="button" data-del="${i}" title="Remove phase" aria-label="Remove phase ${i+1}">×</button>`:'<span class="x" aria-hidden="true"></span>'}
+    <label class="field"><span>For</span><input type="number" id="ph-len-${i}" data-k="len" value="${p.len}" min="0" step="1"></label>
+    <label class="field"><span>Years or months</span><select id="ph-unit-${i}" data-k="unit"><option value="years"${p.unit==='years'?' selected':''}>years</option><option value="months"${p.unit==='months'?' selected':''}>months</option></select></label>
+  </div>`).join('');
+  updHorizon();
+}
+function updHorizon(){
+  const {H,dep}=schedule();const tot=dep.reduce((s,x)=>s+x,0)+(+S.initial||0);
+  document.getElementById('horizon').textContent=`${durTxt(H)} · ${money(tot)} deposited`;
+  document.getElementById('timeline').innerHTML=S.phases.map(p=>`<i style="flex:${Math.max(phaseMonths(p),0.01)}"></i>`).join('');
+}
+function bind(){
+  const ids=['initial','target','from','to'];
+  for(const id of ids){const el=document.getElementById(id);el.value=S[id];el.addEventListener('input',()=>{S[id]=+el.value;save();updHorizon();});}
+  const seg=document.getElementById('mode');
+  const setMode=()=>{seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.mode));
+    document.getElementById('mode-note').textContent=S.mode==='real'
+      ?'Deposits rise with inflation and every value is in the buying power of the plan\'s start month. Read the target as today\'s money if you started today.'
+      :'Deposits stay the same dollar amount and values are not adjusted for inflation. Long plans starting in early history will look small next to a modern target.';};
+  seg.onclick=e=>{const b=e.target.closest('button');if(!b)return;S.mode=b.dataset.v;save();setMode();run();};setMode();
+  const ph=document.getElementById('phases');
+  ph.addEventListener('input',e=>{const row=e.target.closest('.phase');if(!row||!e.target.dataset.k)return;const p=S.phases[+row.dataset.i],k=e.target.dataset.k;
+    p[k]=(k==='freq'||k==='unit')?e.target.value:+e.target.value;save();updHorizon();});
+  ph.addEventListener('change',e=>{if(e.target.tagName==='SELECT')updHorizon();});
+  ph.addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;S.phases.splice(+b.dataset.del,1);save();renderPhases();});
+  document.getElementById('add').onclick=()=>{const l=S.phases[S.phases.length-1];S.phases.push({amt:l?l.amt:500,freq:l?l.freq:'monthly',len:5,unit:'years'});save();renderPhases();};
+  document.getElementById('run').onclick=run;
+  for(const id of ['initial','target','from','to'])document.getElementById(id).addEventListener('keydown',e=>{if(e.key==='Enter')run();});
+}
+
+/* ---------- run ---------- */
+const view={pathFund:0,endLog:true};
+function idxForYear(y,end){const m=(y-Y0)*12+(end?12-M0:1-M0);return Math.max(0,Math.min(LAST,m));}
+function run(){
+  const out=document.getElementById('out');
+  const {H,dep}=schedule(),real=S.mode==='real',target=+S.target||0;
+  if(H<1){out.innerHTML='<div class="panel warnbox">Give the saving schedule at least one phase longer than zero.</div>';return;}
+  if(target<=0){out.innerHTML='<div class="panel warnbox">Enter a target value above zero.</div>';return;}
+  const from=idxForYear(+S.from||1885,false),to=idxForYear(+S.to||ym(LAST)[0],true);
+  const R=FUNDS.map(f=>{const r=simulateFund(f,H,dep,real,from,to);const ends=r.runs.map(x=>x.end).sort((a,b)=>a-b);
+    const above=r.runs.filter(x=>x.end>=target).length;
+    let worst=null,best=null;for(const x of r.runs){if(!worst||x.end<worst.end)worst=x;if(!best||x.end>best.end)best=x;}
+    return {f,...r,ends,above,n:r.runs.length,worst,best};});
+  const deposited=(+S.initial||0)+dep.reduce((s,x)=>s+x,0);
+  const ok=R.filter(r=>r.n>0);
+  if(!ok.length){out.innerHTML=`<div class="panel warnbox">A ${durTxt(H)} plan doesn't fit inside ${S.from}–${S.to}. Widen the history range or shorten the plan.</div>`;return;}
+  const unit=real?'real':'nominal';
+  const card=r=>{
+    if(!r.n)return `<div class="odd"><div class="odd-h"><i class="swatch" style="background:var(${r.f.c})"></i>${r.f.k}<span class="note">${r.f.name}</span></div>
+      <p class="na">Not enough history. QQQSIM data starts in Oct 1985, so it can't fit a ${durTxt(H)} plan inside this range.</p></div>`;
+    const pa=r.above/r.n;
+    return `<div class="odd"><div class="odd-h"><i class="swatch" style="background:var(${r.f.c})"></i>${r.f.k}<span class="note">${r.f.name}</span></div>
+      <div class="big">${pct(pa)}<small>reached ${moneyShort(target)}</small></div>
+      <div class="bar" role="img" aria-label="${pct(pa)} above target, ${pct(1-pa)} below"><i class="a" style="flex:${r.above}"></i><i class="b" style="flex:${r.n-r.above}"></i></div>
+      <div class="split"><span class="ga">${pct(pa,1)} above</span><span class="gb">${pct(1-pa,1)} below</span></div>
+      <p class="note">${r.above.toLocaleString()} of ${r.n.toLocaleString()} start dates reached it (${mlabel(r.sMin)} to ${mlabel(r.sMin+r.n-1)}). Median ending value ${money(quant(r.ends,.5))}.</p></div>`;};
+  out.innerHTML=`
+  <div class="panel"><div class="card-h"><h3>Odds of ending at or above ${money(target)}</h3><span class="note">${durTxt(H)} plan · ${unit} dollars</span></div>
+    <div class="kpis" style="margin-bottom:12px">
+      <div class="kpi"><b>${money(deposited)}</b><span>Total deposited${real?' (real)':''}</span></div>
+      <div class="kpi"><b>${durTxt(H)}</b><span>Plan length</span></div>
+      <div class="kpi"><b>${(target/deposited).toFixed(2)}×</b><span>Target ÷ deposits</span></div>
+    </div>
+    <div class="odds">${R.map(card).join('')}</div></div>
+
+  <div class="panel"><div class="card-h"><h3>Ending values</h3></div><div class="scroll"><table class="t">
+    <thead><tr><th>Fund</th><th>Start dates</th><th>Above target</th><th>Below target</th><th>Worst</th><th>10th pct</th><th>Median</th><th>90th pct</th><th>Best</th></tr></thead>
+    <tbody>${R.map(r=>r.n?`<tr><td><span class="pname"><i class="swatch" style="background:var(${r.f.c})"></i>${r.f.k}</span></td><td>${r.n.toLocaleString()}</td>
+      <td><span class="pill good">${pct(r.above/r.n,1)}</span></td><td><span class="pill bad">${pct(1-r.above/r.n,1)}</span></td>
+      <td>${money(r.worst.end)}<small>start ${mlabel(r.worst.s)}</small></td><td>${money(quant(r.ends,.1))}</td><td>${money(quant(r.ends,.5))}</td><td>${money(quant(r.ends,.9))}</td>
+      <td>${money(r.best.end)}<small>start ${mlabel(r.best.s)}</small></td></tr>`
+      :`<tr><td><span class="pname"><i class="swatch" style="background:var(${r.f.c})"></i>${r.f.k}</span></td><td colspan="8" style="text-align:left;font-family:var(--f-ui);color:var(--ink-2)">Not enough history for this plan length</td></tr>`).join('')}</tbody></table></div></div>
+
+  <div class="panel"><div class="card-h"><h3>Chance of reaching any target</h3><span class="legend">${ok.map(r=>`<span><i class="swatch" style="background:var(${r.f.c})"></i>${r.f.k}</span>`).join('')}<span><i class="dash"></i>Your target</span></span></div>
+    <p class="note" style="margin-bottom:8px">Read across from any ending value to see the share of start dates that reached it.</p>
+    <div class="chart"><canvas id="c-curve" role="img" aria-label="Share of start dates ending at or above each value"></canvas></div></div>
+
+  <div class="panel"><div class="card-h"><h3>Ending value by start date</h3>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="legend">${ok.map(r=>`<span><i class="swatch" style="background:var(${r.f.c})"></i>${r.f.k}</span>`).join('')}<span><i class="dash"></i>Target</span></span>
+    <div class="seg" id="endscale"><button type="button" data-v="log" aria-pressed="${view.endLog}">Log</button><button type="button" data-v="lin" aria-pressed="${!view.endLog}">Linear</button></div></div></div>
+    <div class="chart"><canvas id="c-ends" role="img" aria-label="Ending value for each start month"></canvas></div></div>
+
+  <div class="panel"><div class="card-h"><h3>Distribution of ending values</h3><span class="legend"><span><i class="swatch" style="background:var(--good)"></i>At or above target</span><span><i class="swatch" style="background:var(--bad)"></i>Below</span></span></div>
+    <div class="multi">${ok.map(r=>`<div><div class="lbl"><i class="swatch" style="background:var(${r.f.c})"></i>${r.f.k} · ${r.n.toLocaleString()} start dates</div><div class="chart short"><canvas id="c-h-${r.f.k}" role="img" aria-label="Histogram of ${r.f.k} ending values"></canvas></div></div>`).join('')}</div></div>
+
+  <div class="panel"><div class="card-h"><h3>Balance along the way</h3>
+    <div class="seg" id="pathfund">${ok.map((r,i)=>`<button type="button" data-v="${i}" aria-pressed="${i===Math.min(view.pathFund,ok.length-1)}">${r.f.k}</button>`).join('')}</div></div>
+    <div class="legend" style="margin-bottom:8px"><span><i class="swatch" id="pf-sw"></i>Median</span><span><i class="swatch" id="pf-sw2"></i>10th–90th percentile</span><span><i class="swatch" style="background:var(--ink-3)"></i>Total deposited</span><span><i class="dash"></i>Target</span></div>
+    <div class="chart"><canvas id="c-path" role="img" aria-label="Percentile range of balance over the plan"></canvas></div></div>
+
+  <div class="panel"><details class="about"><summary>About the data</summary>
+    <p><b>SPYSIM</b> tracks the S&amp;P 500 with dividends reinvested. It uses Shiller's monthly data from 1885 to 1927, daily S&amp;P 500 closes plus dividends to 1993, then SPY. SPY's 0.0945% annual fee is taken out the whole way.</p>
+    <p><b>VTSIM</b> tracks the total US market. Before April 1992 it uses the S&amp;P 500 series with VTI's 0.03% fee, then Vanguard's Total Stock Market fund (VTSMX) to 2001, then VTI. Before 1992 its results are nearly the same as SPYSIM's.</p>
+    <p><b>QQQSIM</b> tracks the Nasdaq-100 from October 1985. It uses the index plus an assumed 0.5% dividend yield, minus QQQ's 0.20% fee, until QQQ launched in March 1999. After that it is QQQ itself.</p>
+    <p>All three are already net of fund fees, and all assume dividends are reinvested and no taxes. Inflation uses Shiller's monthly CPI series, which covers every year shown. Values are month-end. Ending values are measured at the end of the plan's last month.</p>
+  </details></div>`;
+  const draw_=()=>{
+    const tcol=css('--target'),tline=[{axis:'y',value:target,color:tcol,label:'Target '+moneyShort(target)}];
+    // success curve
+    const gmin=Math.min(...ok.map(r=>r.ends[0]))||1,gmax=Math.max(...ok.map(r=>r.ends[r.ends.length-1]));
+    const lo=Math.max(1,gmin*0.9),hi=gmax*1.05,xs=[];for(let i=0;i<=240;i++)xs.push(lo*Math.pow(hi/lo,i/240));
+    const share=(r,x)=>{let a=0,b=r.ends.length;while(a<b){const m=(a+b)>>1;if(r.ends[m]<x)a=m+1;else b=m;}return (r.ends.length-a)/r.ends.length;};
+    const oc=baseOpts({xLog:true,xFmt:logTicks,yFmt:v=>(v*100).toFixed(0)+'%',yMin:0,yMax:1,lines:[{axis:'x',value:target,color:tcol,label:'Target'}],
+      tipTitle:it=>it.length?'Ending value '+money(it[0].parsed.x):'',tipLabel:it=>` ${it.dataset.label}: ${pct(it.parsed.y,1)} reached it`});
+    oc.scales.x.ticks.autoSkip=false;oc.scales.x.ticks.maxTicksLimit=undefined;oc.scales.x.afterBuildTicks=keep125;
+    draw('c-curve',{type:'line',data:{datasets:ok.map(r=>{const c=css(r.f.c);return {label:r.f.k,data:xs.map(x=>({x,y:share(r,x)})),borderColor:c,backgroundColor:c,pointBackgroundColor:c,stepped:false};})},options:oc});
+    // ends by start date
+    const oe=baseOpts({log:view.endLog,yFmt:view.endLog?logTicks:moneyShort,xFmt:v=>String(new Date(v).getUTCFullYear()),lines:tline,mode:'nearest',
+      tipTitle:it=>it.length?'Started '+mlabel(it[0].raw.s):'',tipLabel:it=>` ${it.dataset.label}: ${money(it.parsed.y)}`});
+    oe.scales.y.ticks.autoSkip=!view.endLog;if(view.endLog){oe.scales.y.ticks.maxTicksLimit=undefined;oe.scales.y.afterBuildTicks=keep125;}
+    oe.scales.x.min=Math.min(...ok.map(r=>mms(r.runs[0].s)));oe.scales.x.max=Math.max(...ok.map(r=>mms(r.runs[r.runs.length-1].s)));
+    oe.interaction={mode:'nearest',axis:'x',intersect:false};
+    draw('c-ends',{type:'line',data:{datasets:ok.map(r=>{const c=css(r.f.c);return {label:r.f.k,data:r.runs.map(x=>({x:mms(x.s),y:x.end,s:x.s})),borderColor:c,backgroundColor:c,pointBackgroundColor:c,borderWidth:1.5};})},options:oe});
+    // histograms (shared log bins)
+    const B=24,llo=Math.log10(Math.max(1,gmin)),lhi=Math.log10(gmax*1.0001),w=(lhi-llo)/B||1;
+    const good=css('--good'),bad=css('--bad');
+    for(const r of ok){const cnt=new Array(B).fill(0);for(const e of r.ends){const b=Math.min(B-1,Math.max(0,Math.floor((Math.log10(Math.max(1,e))-llo)/w)));cnt[b]++;}
+      const data=cnt.map((c,b)=>({x:llo+(b+.5)*w,y:c/r.n}));
+      const oh=baseOpts({xFmt:v=>moneyShort(Math.pow(10,v)),yFmt:v=>(v*100).toFixed(0)+'%',yMin:0,lines:[{axis:'x',value:Math.log10(target),color:tcol}],mode:'nearest',
+        tipTitle:it=>it.length?`${money(Math.pow(10,llo+Math.floor((it[0].parsed.x-llo)/w)*w))} – ${money(Math.pow(10,llo+(Math.floor((it[0].parsed.x-llo)/w)+1)*w))}`:'',
+        tipLabel:it=>` ${pct(it.parsed.y,1)} of start dates`});
+      oh.scales.x.min=llo;oh.scales.x.max=lhi;oh.scales.x.ticks.maxTicksLimit=5;oh.interaction={mode:'nearest',axis:'x',intersect:false};
+      draw('c-h-'+r.f.k,{type:'bar',data:{datasets:[{label:r.f.k,data,backgroundColor:data.map(d=>Math.pow(10,d.x)>=target?good:bad),barPercentage:1,categoryPercentage:1,borderRadius:3,borderSkipped:'start',borderColor:css('--panel'),borderWidth:{left:1,right:1}}]},options:oh});}
+    drawPath();
+  };
+  const drawPath=()=>{
+    const pi=Math.min(view.pathFund,ok.length-1),r=ok[pi],c=css(r.f.c);
+    document.getElementById('pf-sw').style.background=c;document.getElementById('pf-sw2').style.background=alpha(c,.25);
+    const P=[.1,.5,.9].map(()=>[]),cum=[];let dsum=+S.initial||0;
+    const col=new Float64Array(r.n);
+    for(let k=0;k<=H;k++){for(let i=0;i<r.n;i++)col[i]=r.paths[i*(H+1)+k];col.sort();[.1,.5,.9].forEach((p,j)=>P[j].push({x:k,y:quant(col,p)}));
+      cum.push({x:k,y:dsum});if(k<H)dsum+=dep[k];}
+    const op=baseOpts({yFmt:moneyShort,yMin:0,xFmt:v=>v%12===0?'Yr '+(v/12):'',lines:[{axis:'y',value:target,color:css('--target'),label:'Target'}],
+      tipTitle:it=>it.length?'After '+durTxt(it[0].parsed.x):'',tipLabel:it=>` ${it.dataset.label}: ${money(it.parsed.y)}`});
+    op.scales.x.max=H;op.scales.x.ticks.stepSize=H>240?60:H>96?24:12;op.scales.x.ticks.autoSkip=false;op.scales.x.ticks.maxTicksLimit=undefined;
+    draw('c-path',{type:'line',data:{datasets:[
+      {label:'10th percentile',data:P[0],borderColor:'transparent',backgroundColor:'transparent',fill:false,borderWidth:0},
+      {label:'90th percentile',data:P[2],borderColor:'transparent',backgroundColor:alpha(c,.22),fill:'-1',borderWidth:0},
+      {label:'Median',data:P[1],borderColor:c,backgroundColor:c,pointBackgroundColor:c,borderWidth:2.5},
+      {label:'Deposited',data:cum,borderColor:css('--ink-3'),backgroundColor:css('--ink-3'),borderWidth:1.5,borderDash:[2,3]}]},options:op});
+  };
+  draw_();rerender=draw_;
+  const es=document.getElementById('endscale');es.onclick=e=>{const b=e.target.closest('button');if(!b)return;view.endLog=b.dataset.v==='log';es.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw_();};
+  const pf=document.getElementById('pathfund');pf.onclick=e=>{const b=e.target.closest('button');if(!b)return;view.pathFund=+b.dataset.v;pf.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawPath();};
+}
+
+document.getElementById('asof').textContent='Data through '+mlabel(LAST);
+for(const id of ['from','to']){const el=document.getElementById(id);el.min=Y0+1;el.max=ym(LAST)[0];}
+bind();renderPhases();run();
+</script>
